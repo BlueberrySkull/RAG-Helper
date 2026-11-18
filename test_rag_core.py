@@ -30,7 +30,7 @@ class FakeLLM:
         self.response_text = response_text
         self.last_prompt: str | None = None
 
-    def __call__(self, prompt, max_tokens=512, stop=None):
+    def __call__(self, prompt, max_tokens=512, temperature=None, stop=None):
         self.last_prompt = prompt
         return {"choices": [{"text": self.response_text}]}
 
@@ -107,7 +107,7 @@ def test_answer_returns_not_found_when_no_relevant_chunks():
 
     result = rag_core.answer("Как приготовить борщ?", index, embedder, llm)
 
-    assert result == {"answer": NOT_FOUND_ANSWER, "sources": []}
+    assert result == {"answer": NOT_FOUND_ANSWER, "sources": [], "fragments": []}
     assert llm.last_prompt is None
 
 
@@ -122,6 +122,9 @@ def test_answer_returns_llm_text_and_sources_when_relevant():
     assert result["answer"] == "Табель отправляется из карточки отдела."
     assert result["sources"] == ["tabeli.txt"]
     assert "Как отправить табель?" in llm.last_prompt
+    assert result["fragments"] == [
+        {"source": "tabeli.txt", "title": "Как отправить табель", "body": "Описание."}
+    ]
 
 
 def test_build_index_embeds_all_chunk_texts(tmp_path):
@@ -134,3 +137,54 @@ def test_build_index_embeds_all_chunk_texts(tmp_path):
 
     assert len(index.chunks) == 1
     assert index.vectors.shape == (1, 2)
+
+
+def test_lexical_scores_prefers_chunk_with_query_words():
+    chunks = [
+        Chunk(text="## Отправка табеля\n\nТабель уходит в отдел кадров.", source="a.txt"),
+        Chunk(text="## Создание смены\n\nСмена создаётся в разделе смен.", source="b.txt"),
+    ]
+
+    scores = rag_core.lexical_scores("Как отправить табель?", chunks)
+
+    assert scores[0] > scores[1]
+    assert scores[1] == 0.0
+
+
+def test_lexical_scores_zero_when_no_query_word_in_corpus():
+    chunks = [Chunk(text="## Раздел\n\nТекст про табель.", source="a.txt")]
+
+    scores = rag_core.lexical_scores("Как приготовить борщ?", chunks)
+
+    assert scores.tolist() == [0.0]
+
+
+def test_search_lexical_score_lifts_chunk_above_threshold():
+    doc_vecs = np.array([[0.0, 1.0], [0.0, 1.0]])
+    query_vec = np.array([1.0, 0.0])  # по векторам оба фрагмента нерелевантны
+
+    result = rag_core.search(
+        query_vec, doc_vecs, k=2, threshold=0.2, lex_scores=np.array([1.0, 0.0])
+    )
+
+    assert result == [0]
+
+
+def test_answer_uses_history_for_followup_question():
+    chunk = Chunk(text="## Как исправить табель\n\nОписание.", source="tabeli.txt")
+    index = Index(chunks=[chunk], vectors=np.array([[1.0, 0.0]]))
+    embedder = FakeEmbedder(
+        {"Как исправить табель?": [1.0, 0.0], "А если она в этом статусе?": [0.6, 0.8]},
+        dim=2,
+    )
+    llm = FakeLLM("Ответ.")
+    followup = "А если она в этом статусе?"
+
+    without_history = rag_core.answer(followup, index, embedder, llm)
+    with_history = rag_core.answer(
+        followup, index, embedder, llm, history=["Как исправить табель?"]
+    )
+
+    assert without_history["sources"] == []
+    assert with_history["sources"] == ["tabeli.txt"]
+
