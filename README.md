@@ -7,6 +7,8 @@ RAG-чат-бот, который отвечает сотрудникам на �
 Приложение в облаке: <https://bulatkaramov-bdd-assistant.hf.space>
 (Space на Hugging Face: <https://huggingface.co/spaces/BulatKaramov/bdd_assistant>).
 
+![Чат приложения: вопрос, ответ и раскрытые источники](docs/screenshot.png)
+
 Учебный проект курса: развернуть предобученную модель машинного обучения
 в облаке и обеспечить доступ к ней по сети через Web. Своя модель не обучается —
 используются готовые модели с Hugging Face.
@@ -46,7 +48,8 @@ deploy/push_to_hf_space.py  # выкладка приложения в Hugging F
 deploy/space_README.md      # карточка Space (попадает в Space как README.md)
 test_rag_core.py            # тесты на фейковых эмбеддере и LLM, без скачивания весов
 Dockerfile                  # образ приложения (порт 7860)
-.github/workflows/ci-cd.yml # тесты -> деплой
+.github/workflows/ci-cd.yml # тесты -> сборка колеса -> деплой
+docs/screenshot.png         # скриншот чата для README
 ```
 
 ## Локальный запуск
