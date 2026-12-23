@@ -23,12 +23,11 @@ jobs:
 
       - name: Установить зависимости
         # torch и llama-cpp-python ставим так же, как в Dockerfile: CPU-сборкой
-        # и готовым колесом, чтобы CI не тратил 10+ минут на компиляцию.
+        # и готовым manylinux-колесом, чтобы CI не тратил время на компиляцию.
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt \
-            --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
-            "llama-cpp-python==0.3.19"
+            --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
 
       - name: Линтер
         run: ruff check .
