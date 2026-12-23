@@ -7,9 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     HF_HOME=/tmp/hf
 
-# libgomp1 нужен llama.cpp (OpenMP), в slim-образе его нет
+# libgomp1 нужен llama.cpp (OpenMP), в slim-образе его нет.
+# build-essential и cmake — для сборки llama-cpp-python из исходников.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libgomp1 \
+    && apt-get install -y --no-install-recommends libgomp1 build-essential cmake \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -18,11 +19,12 @@ WORKDIR /app
 # которые на бесплатном CPU-хостинге не нужны.
 RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-# llama-cpp-python на PyPI есть только исходниками (сборка ~10 минут), поэтому
-# берём готовое CPU-колесо из индекса автора библиотеки и фиксируем версию.
+# На PyPI у llama-cpp-python только исходники, а готовые колёса из индекса
+# автора собраны под musl (Alpine) и в Debian-образе не загружаются
+# (libc.musl-x86_64.so.1 not found), поэтому собираем из исходников (~10 минут).
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
+RUN CMAKE_ARGS="-DGGML_NATIVE=OFF" pip install --no-cache-dir \
+    -r requirements.txt --no-binary llama-cpp-python \
     "llama-cpp-python==0.3.19"
 
 # Модели скачиваются при сборке, чтобы контейнер стартовал уже с весами на диске
