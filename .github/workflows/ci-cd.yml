@@ -22,8 +22,9 @@ jobs:
             requirements-dev.txt
 
       - name: Установить зависимости
-        # torch и llama-cpp-python ставим так же, как в Dockerfile: CPU-сборкой
-        # и готовым manylinux-колесом, чтобы CI не тратил время на компиляцию.
+        # torch — CPU-сборкой, чтобы не тянуть CUDA. llama-cpp-python в тестах
+        # не импортируется (эмбеддер и LLM подменены фейками), поэтому
+        # musl-колесо из индекса автора здесь не мешает.
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-dev.txt \
@@ -35,9 +36,42 @@ jobs:
       - name: Тесты
         run: pytest -q
 
+  build_wheel:
+    name: Колесо llama-cpp-python
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Кэш колеса
+        id: cache-wheel
+        uses: actions/cache@v4
+        with:
+          path: wheelhouse
+          key: llama-wheel-0.3.19-cp311
+
+      # Готовые linux-колёса 0.3.19 собраны под musl, а собирать из исходников
+      # в Docker-образе Space нельзя (лимит 30 минут), поэтому собираем здесь.
+      - name: Собрать колесо
+        if: steps.cache-wheel.outputs.cache-hit != 'true'
+        run: |
+          pip install wheel
+          CMAKE_BUILD_PARALLEL_LEVEL=4 CMAKE_ARGS="-DGGML_NATIVE=OFF" \
+            pip wheel --no-deps --no-binary llama-cpp-python \
+            "llama-cpp-python==0.3.19" -w wheelhouse
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llama-wheel
+          path: wheelhouse/*.whl
+
   deploy:
     name: Деплой в Hugging Face Spaces
-    needs: test
+    needs: [test, build_wheel]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -46,6 +80,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: llama-wheel
+          path: wheelhouse
 
       - name: Установить huggingface_hub
         run: pip install "huggingface_hub>=0.25"

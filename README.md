@@ -74,9 +74,13 @@ Workflow `.github/workflows/ci-cd.yml`:
 
 - job **test** — на каждый push и pull request: Python 3.11, `ruff check .`,
   `pytest`;
-- job **deploy** — только при push в `main` и только после успешного `test`:
-  выкладывает приложение в Hugging Face Space, Space сам пересобирает
-  Docker-образ и перезапускает контейнер.
+- job **build_wheel** — при push в `main`: собирает колесо `llama-cpp-python`
+  0.3.19 под glibc (готовые колёса автора собраны под musl и в Debian-образе
+  не работают, а компиляция внутри Space не укладывается в лимит 30 минут);
+  колесо кэшируется между запусками;
+- job **deploy** — только при push в `main` и только после успешных `test` и
+  `build_wheel`: выкладывает приложение и колесо в Hugging Face Space, Space
+  сам пересобирает Docker-образ и перезапускает контейнер.
 
 ## Деплой
 
@@ -100,9 +104,11 @@ Workflow `.github/workflows/ci-cd.yml`:
 HF_TOKEN=hf_... HF_SPACE=username/bdd-assistant python deploy/push_to_hf_space.py
 ```
 
-Локальная сборка образа (нужен Docker):
+Локальная сборка образа (нужен Docker; сначала собрать колесо в `wheelhouse/`):
 
 ```bash
+CMAKE_ARGS="-DGGML_NATIVE=OFF" pip wheel --no-deps --no-binary llama-cpp-python \
+    "llama-cpp-python==0.3.19" -w wheelhouse
 docker build -t bdd-assistant .
 docker run -p 7860:7860 bdd-assistant
 ```

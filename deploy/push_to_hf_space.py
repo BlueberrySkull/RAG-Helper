@@ -20,8 +20,10 @@ from huggingface_hub import HfApi
 ROOT = Path(__file__).resolve().parent.parent
 
 # Что копируем в Space: приложение и всё, что нужно для сборки образа.
+# wheelhouse/ с колесом llama-cpp-python (0.3.19, glibc) собирается в CI
+# (job build_wheel) и передаётся сюда артефактом.
 FILES = ["Dockerfile", "app.py", "rag_core.py", "requirements.txt"]
-DIRS = ["knowledge_base", "scripts"]
+DIRS = ["knowledge_base", "scripts", "wheelhouse"]
 SPACE_README = ROOT / "deploy" / "space_README.md"
 
 

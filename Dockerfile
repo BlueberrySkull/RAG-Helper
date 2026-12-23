@@ -18,13 +18,16 @@ WORKDIR /app
 # которые на бесплатном CPU-хостинге не нужны.
 RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-# На PyPI у llama-cpp-python только исходники (сборка не укладывается в лимит
-# времени сборки Space), поэтому берём готовое manylinux-колесо из индекса
-# автора. Версии >=0.3 там собраны под musl (Alpine) и в Debian-образе не
-# загружаются, поэтому зафиксирована 0.2.62 — последняя с glibc-колесом.
+# Готовые linux-колёса llama-cpp-python 0.3.19 в индексе автора собраны под
+# musl (Alpine) и в Debian-образе не загружаются, а сборка из исходников не
+# укладывается в лимит времени сборки Space (30 минут). Поэтому колесо
+# собирается заранее в GitHub Actions (job build_wheel) и кладётся в wheelhouse/.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+RUN grep -vi '^llama-cpp-python' requirements.txt > /tmp/requirements.txt \
+    && pip install --no-cache-dir -r /tmp/requirements.txt
+
+COPY wheelhouse/ /app/wheelhouse/
+RUN pip install --no-cache-dir /app/wheelhouse/*.whl
 
 # Модели скачиваются при сборке, чтобы контейнер стартовал уже с весами на диске
 # (при старте качать 2.9 ГБ с HF пришлось бы при каждом холодном запуске).
