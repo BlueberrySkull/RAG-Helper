@@ -38,7 +38,9 @@ jobs:
 
   build_wheel:
     name: Колесо llama-cpp-python
-    runs-on: ubuntu-latest
+    # Не ubuntu-latest: там glibc новее, чем в python:3.11-slim, и колесо
+    # потом не загружается (GLIBC_2.43 not found). В 24.04 glibc 2.39.
+    runs-on: ubuntu-24.04
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +54,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: wheelhouse
-          key: llama-wheel-0.3.19-cp311
+          key: llama-wheel-0.3.19-cp311-glibc239
 
       # Готовые linux-колёса 0.3.19 собраны под musl, а собирать из исходников
       # в Docker-образе Space нельзя (лимит 30 минут), поэтому собираем здесь.
