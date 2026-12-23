@@ -4,8 +4,8 @@ RAG-чат-бот, который отвечает сотрудникам на �
 информационной системе (табели, отпуска, смены, сертификаты, доверенности,
 налоговый статус) — **только по базе инструкций** и с указанием раздела-источника.
 
-Приложение в облаке: Hugging Face Space (ссылка появится после первого
-успешного деплоя из CI — см. раздел «Деплой»).
+Приложение в облаке: <https://bulatkaramov-bdd-assistant.hf.space>
+(Space на Hugging Face: <https://huggingface.co/spaces/BulatKaramov/bdd_assistant>).
 
 Учебный проект курса: развернуть предобученную модель машинного обучения
 в облаке и обеспечить доступ к ней по сети через Web. Своя модель не обучается —
@@ -80,8 +80,9 @@ Workflow `.github/workflows/ci-cd.yml`:
 
 ## Деплой
 
-Хостинг — Hugging Face Spaces (Docker Space, бесплатный CPU, 16 ГБ RAM).
-Streamlit Community Cloud не подходит: там около 1 ГБ RAM, а модель весит 2.9 ГБ.
+Хостинг — Hugging Face Spaces (Docker Space, CPU 16 ГБ RAM; для Docker Space
+нужна подписка Hugging Face PRO). Streamlit Community Cloud не подходит: там
+около 1 ГБ RAM, а модель весит 2.9 ГБ.
 
 Чтобы включить деплой, в настройках репозитория на GitHub нужно задать:
 
